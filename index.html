@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Poker Blind Timer - Firebase Remote</title>
+  <style>
+    body {
+      background-color: #1a1a1a;
+      color: #ffffff;
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px 0;
+      box-sizing: border-box;
+    }
+    .timer-container {
+      text-align: center;
+      background: #2a2a2a;
+      padding: 30px;
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      width: 90%;
+      max-width: 650px;
+      transition: max-width 0.3s;
+    }
+    
+    /* 閲覧専用モード（スマホ・大画面向け）のスタイル */
+    body.view-mode .timer-container {
+      max-width: 95%;
+      background: transparent;
+      box-shadow: none;
+    }
+    body.view-mode .time {
+      font-size: 15vw; /* 画面幅に合わせて限界まで大きく */
+      margin: 5px 0;
+    }
+    body.view-mode .blinds {
+      font-size: 10vw;
+    }
+    body.view-mode .stats-grid {
+      grid-template-columns: repeat(2, 1fr);
+      background: #252525;
+      padding: 15px;
+    }
+    body.view-mode .stat-item span {
+      font-size: 1.6rem;
+    }
+
+    /* 基本スタイル */
+    .main-display {
+      border-bottom: 1px solid #444;
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+    .level {
+      font-size: 2rem;
+      color: #00adb5;
+      font-weight: bold;
+    }
+    .time {
+      font-size: 6rem;
+      font-weight: bold;
+      font-family: monospace;
+      margin: 10px 0;
+      color: #eeeeee;
+    }
+    .blinds {
+      font-size: 3.5rem;
+      font-weight: bold;
+      color: #ff2e63;
+    }
+    .ante {
+      font-size: 1.5rem;
+      color: #aaaaaa;
+      margin-top: 5px;
+    }
+    
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 15px;
+      background: #202020;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .stat-item {
+      text-align: center;
+      font-size: 0.9rem;
+      color: #bbbbbb;
+    }
+    .stat-item span {
+      display: block;
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: #ffffff;
+      margin-top: 5px;
+    }
+
+    .admin-panel, .controls, .structure-panel {
+      display: block;
+    }
+
+    body.view-mode .admin-panel,
+    body.view-mode .controls,
+    body.view-mode .structure-panel {
+      display: none !important; /* 閲覧モードでは非表示 */
+    }
+
+    .admin-panel {
+      background: #333;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      flex: 1 1 28%;
+      min-width: 130px;
+    }
+    .input-group label {
+      font-size: 0.85rem;
+      color: #cccccc;
+      margin-bottom: 5px;
+    }
+    .input-group input, .input-group select {
+      width: 100%;
+      padding: 8px;
+      border-radius: 4px;
+      border: 1px solid #555;
+      background: #222;
+      color: #fff;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+
+    .structure-panel {
+      background: #252525;
+      padding: 20px;
+      border-radius: 8px;
+      margin-top: 30px;
+      text-align: left;
+      border: 1px solid #444;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .structure-panel h3 {
+      margin-top: 0;
+      color: #00adb5;
+      border-bottom: 1px solid #444;
+      padding-bottom: 8px;
+    }
+    .structure-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 15px;
+    }
+    .structure-table th, .structure-table td {
+      padding: 6px 4px;
+      text-align: center;
+    }
+    .structure-table th {
+      font-size: 0.85rem;
+      color: #aaa;
+    }
+    .structure-table input {
+      width: 100%;
+      padding: 6px;
+      background: #1a1a1a;
+      border: 1px solid #555;
+      color: white;
+      border-radius: 4px;
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .row-btn {
+      background: #ff2e63;
+      border: none;
+      color: white;
+      padding: 6px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .add-btn {
+      background: #28a745;
+      border: none;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .next-level {
+      font-size: 1.2rem;
+      color: #888888;
+      margin-bottom: 20px;
+    }
+    
+    .controls button {
+      background-color: #00adb5;
+      border: none;
+      color: white;
+      padding: 12px 24px;
+      font-size: 1.1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      margin: 5px;
+      transition: background 0.2s;
+    }
+    .controls button:hover {
+      background-color: #007a80;
+    }
+    
+    .mode-switcher {
+      margin-top: 40px;
+      padding: 10px;
+      background: #222;
+      border-radius: 6px;
+    }
+    .mode-switcher button {
+      background: #555;
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    body.view-mode .mode-switcher {
+      position: absolute;
+      bottom: 10px;
+      opacity: 0.1;
+    }
+    body.view-mode .mode-switcher:hover {
+      opacity: 1;
+    }
+    .disabled-input { opacity: 0.5; pointer-events: none; }
+  </style>
+
+  <!-- Firebase SDK の読み込み -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+</head>
+<body>
+
+<div class="timer-container">
+  <div class="main-display">
+    <div id="levelDisplay" class="level">Loading...</div>
+    <div id="timeDisplay" class="time">00:00</div>
+    <div id="blindDisplay" class="blinds">- / -</div>
+    <div id="anteDisplay" class="ante">Ante: -</div>
+  </div>
+  
+  <div class="stats-grid">
+    <div class="stat-item">残り / エントリー<span><span id="playersDisplay" style="display:inline;">0</span> / <span id="entriesDisplay" style="display:inline;">0</span></span></div>
+    <div class="stat-item">バースト数<span id="burstsDisplay">0</span></div>
+    <div class="stat-item">アベレージチップ<span id="averageDisplay">0</span></div>
+    <div class="stat-item">総チップ量<span id="totalChipsDisplay">0</span></div>
+  </div>
+
+  <div class="admin-panel">
+    <div class="input-group">
+      <label for="inputStartingChips">初期チップ数</label>
+      <input type="number" id="inputStartingChips" value="30000" oninput="onAdminInput()">
+    </div>
+    <div class="input-group">
+      <label for="inputEntries">総エントリー数</label>
+      <input type="number" id="inputEntries" value="10" min="0" oninput="onAdminInput()">
+    </div>
+    <div class="input-group">
+      <label for="inputBursts">バースト数</label>
+      <input type="number" id="inputBursts" value="0" min="0" oninput="onAdminInput()">
+    </div>
+  </div>
+  
+  <div id="nextDisplay" class="next-level">Next: -</div>
+
+  <div class="controls">
+    <button id="startPauseBtn" onclick="toggleTimer()">START</button>
+    <button id="skipBtn" onclick="nextLevel()">SKIP</button>
+    <button id="resetBtn" onclick="resetTimer()">RESET</button>
+  </div>
+
+  <div class="structure-panel">
+    <h3>ストラクチャー編集</h3>
+    <table class="structure-table">
+      <thead>
+        <tr>
+          <th>タイプ</th><th>ラベル</th><th>時間(分)</th><th>SB</th><th>BB</th><th>Ante</th><th>✕</th>
+        </tr>
+      </thead>
+      <tbody id="structureTableBody"></tbody>
+    </table>
+    <button class="add-btn" onclick="addNewRow()">＋ レベルを追加</button>
+  </div>
+</div>
+
+<div class="mode-switcher">
+  <span id="modeStatus">現在は【操作画面】です</span> 
+  <button id="switchBtn" onclick="toggleViewMode()">画面モードを切り替える</button>
+</div>
+
+<script>
+  // 提示いただいたプロジェクトURLからデータベース通信用エンドポイントを設定
+  const firebaseDatabaseURL = "https://fullhouse-tournament-tim-14b5b-default-rtdb.firebaseio.com/";
+
+  // Firebaseの初期化
+  firebase.initializeApp({ databaseURL: firebaseDatabaseURL });
+  const dbRef = firebase.database().ref('poker_tournament');
+
+  let isViewMode = false; 
+  let timerInterval = null;
+  let localLastSyncTime = 0;
+
+  let gameState = {
+    currentIndex: 0,
+    timeLeft: 1200,
+    isRunning: false,
+    startingChips: 30000,
+    entries: 10,
+    bursts: 0,
+    lastUpdated: 0,
+    schedule: [
+      { type: 'level', label: 'Level 1', duration: 20 * 60, sb: 100, bb: 200, ante: 0 },
+      { type: 'level', label: 'Level 2', duration: 20 * 60, sb: 200, bb: 400, ante: 0 },
+      { type: 'break', label: 'Break',   duration: 10 * 60, sb: 0,   bb: 0,   ante: 0 },
+      { type: 'level', label: 'Level 3', duration: 20 * 60, sb: 300, bb: 600, ante: 600 },
+      { type: 'level', label: 'Level 4', duration: 20 * 60, sb: 400, bb: 800, ante: 800 }
+    ]
+  };
+
+  function saveState() {
+    if (isViewMode) return;
+    dbRef.set(gameState);
+  }
+
+  dbRef.on('value', (snapshot) => {
+    const data = snapshot.val();
+    if (data) {
+      gameState = data;
+      updateUI();
+      
+      if (gameState.lastUpdated > localLastSyncTime) {
+        if (localLastSyncTime !== 0) playAlertSound();
+        localLastSyncTime = gameState.lastUpdated;
+      }
+
+      if (!isViewMode) {
+        syncInputForms();
+        renderStructureTable();
+      }
+    } else {
+      saveState();
+    }
+  });
+
+  function syncInputForms() {
+    inputStartingChips.value = gameState.startingChips;
+    inputEntries.value = gameState.entries;
+    inputBursts.value = gameState.bursts;
+  }
+
+  function updateUI() {
+    if (!gameState.schedule || !gameState.schedule[gameState.currentIndex]) return;
+    const current = gameState.schedule[gameState.currentIndex];
+    
+    const minutes = Math.floor(gameState.timeLeft / 60);
+    const seconds = gameState.timeLeft % 60;
+    timeDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+    levelDisplay.textContent = current.label;
+    if (current.type === 'break') {
+      blindDisplay.textContent = "BREAK";
+      anteDisplay.textContent = "休憩時間";
+      levelDisplay.style.color = "#ff9f43";
+    } else {
+      blindDisplay.textContent = `${current.sb} / ${current.bb}`;
+      anteDisplay.textContent = current.ante > 0 ? `BBA: ${current.ante}` : "No Ante";
+      levelDisplay.style.color = "#00adb5";
+    }
+
+    if (gameState.currentIndex < gameState.schedule.length - 1) {
+      const next = gameState.schedule[gameState.currentIndex + 1];
+      nextDisplay.textContent = next.type === 'break' ? `Next: ${next.label}` : `Next: ${next.sb} / ${next.bb}`;
+    } else {
+      nextDisplay.textContent = "Final Level";
+    }
+
+    if (gameState.bursts > gameState.entries) gameState.bursts = gameState.entries;
+    const remainingPlayers = gameState.entries - gameState.bursts;
+    const totalChips = gameState.startingChips * gameState.entries;
+    const averageStack = remainingPlayers > 0 ? Math.round(totalChips / remainingPlayers) : 0;
+
+    entriesDisplay.textContent = gameState.entries.toLocaleString();
+    burstsDisplay.textContent = gameState.bursts.toLocaleString();
+    playersDisplay.textContent = remainingPlayers.toLocaleString();
+    totalChipsDisplay.textContent = totalChips.toLocaleString();
+    averageDisplay.textContent = averageStack.toLocaleString();
+
+    startPauseBtn.textContent = gameState.isRunning ? 'PAUSE' : 'START';
+    startPauseBtn.style.backgroundColor = gameState.isRunning ? '#ff9f43' : '#00adb5';
+  }
+
+  function startTimerLoop() {
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (gameState.isRunning && !isViewMode) {
+        gameState.timeLeft--;
+        if (gameState.timeLeft < 0) {
+          gameState.lastUpdated = Date.now();
+          nextLevel();
+        } else {
+          saveState();
+        }
+      }
+    }, 1000);
+  }
+
+  function toggleTimer() {
+    gameState.isRunning = !gameState.isRunning;
+    saveState();
+  }
+
+  function nextLevel() {
+    if (gameState.currentIndex < gameState.schedule.length - 1) {
+      gameState.currentIndex++;
+      gameState.timeLeft = gameState.schedule[gameState.currentIndex].duration;
+    } else {
+      gameState.isRunning = false;
+      gameState.timeLeft = 0;
+    }
+    saveState();
+  }
+
+  function resetTimer() {
+    gameState.isRunning = false;
+    gameState.currentIndex = 0;
+    gameState.timeLeft = gameState.schedule[0].duration;
+    saveState();
+  }
+
+  function onAdminInput() {
+    gameState.startingChips = parseInt(inputStartingChips.value) || 0;
+    gameState.entries = parseInt(inputEntries.value) || 0;
+    gameState.bursts = parseInt(inputBursts.value) || 0;
+    saveState();
+  }
+
+  function renderStructureTable() {
+    if (!gameState.schedule) return;
+    structureTableBody.innerHTML = '';
+    gameState.schedule.forEach((item, index) => {
+      const tr = document.createElement('tr');
+      const isBreak = item.type === 'break';
+      tr.innerHTML = `
+        <td>
+          <select onchange="updateScheduleItem(${index}, 'type', this.value)">
+            <option value="level" ${item.type === 'level' ? 'selected' : ''}>Level</option>
+            <option value="break" ${item.type === 'break' ? 'selected' : ''}>Break</option>
+          </select>
+        </td>
+        <td><input type="text" value="${item.label}" onchange="updateScheduleItem(${index}, 'label', this.value)"></td>
+        <td><input type="number" value="${item.duration / 60}" onchange="updateScheduleItem(${index}, 'duration', this.value * 60)"></td>
+        <td><input type="number" value="${item.sb}" class="${isBreak ? 'disabled-input' : ''}" onchange="updateScheduleItem(${index}, 'sb', this.value)"></td>
+        <td><input type="number" value="${item.bb}" class="${isBreak ? 'disabled-input' : ''}" onchange="updateScheduleItem(${index}, 'bb', this.value)"></td>
+        <td><input type="number" value="${item.ante}" class="${isBreak ? 'disabled-input' : ''}" onchange="updateScheduleItem(${index}, 'ante', this.value)"></td>
+        <td><button class="row-btn" onclick="deleteRow(${index})">✕</button></td>
+      `;
+      structureTableBody.appendChild(tr);
+    });
+  }
+
+  function updateScheduleItem(index, key, value) {
+    if (key === 'duration' || key === 'sb' || key === 'bb' || key === 'ante') {
+      gameState.schedule[index][key] = parseInt(value) || 0;
+    } else {
+      gameState.schedule[index][key] = value;
+    }
+    if (key === 'type' && value === 'break') {
+      gameState.schedule[index].sb = 0; gameState.schedule[index].bb = 0; gameState.schedule[index].ante = 0;
+      gameState.schedule[index].label = 'Break';
+    }
+    if (index === gameState.currentIndex && !gameState.isRunning) {
+      gameState.timeLeft = gameState.schedule[gameState.currentIndex].duration;
+    }
+    saveState();
+  }
+
+  function addNewRow() {
+    const lastItem = gameState.schedule[gameState.schedule.length - 1];
+    const nextSb = lastItem ? (lastItem.sb * 2 || 100) : 100;
+    const nextBb = lastItem ? (lastItem.bb * 2 || 200) : 200;
+    const nextLevelNum = gameState.schedule.filter(i => i.type === 'level').length + 1;
+    gameState.schedule.push({ type: 'level', label: `Level ${nextLevelNum}`, duration: 20 * 60, sb: nextSb, bb: nextBb, ante: nextBb });
+    saveState();
+  }
+
+  function deleteRow(index) {
+    if (gameState.schedule.length <= 1) return alert("最低1つのレベルが必要です。");
+    gameState.schedule.splice(index, 1);
+    if (gameState.currentIndex >= gameState.schedule.length) gameState.currentIndex = gameState.schedule.length - 1;
+    if (!gameState.isRunning) gameState.timeLeft = gameState.schedule[gameState.currentIndex].duration;
+    saveState();
+  }
+
+  function playAlertSound() {
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+    gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+    oscillator.connect(gainNode); gainNode.connect(audioCtx.destination);
+    oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.5); 
+  }
+
+  function toggleViewMode() {
+    isViewMode = !isViewMode;
+    const statusText = document.getElementById('modeStatus');
+    
+    if (isViewMode) {
+      document.body.classList.add('view-mode');
+      statusText.textContent = "現在は【閲覧専用画面】です";
+      if (timerInterval) clearInterval(timerInterval);
+    } else {
+      document.body.classList.remove('view-mode');
+      statusText.textContent = "現在は【操作画面】です";
+      startTimerLoop();
+    }
+    updateUI();
+  }
+
+  startTimerLoop();
+</script>
+</body>
+</html>
